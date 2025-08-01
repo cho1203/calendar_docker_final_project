@@ -5,7 +5,8 @@ let currentCalendarId = null;
 let authToken = null;
 
 // Flask API 베이스 URL 설정
-const API_BASE = 'http://localhost:5000/api';
+const host = window.location.hostname;
+const API_BASE = `http://${host}:5000/api`;
 
 // 초기화
 document.addEventListener('DOMContentLoaded', function() {

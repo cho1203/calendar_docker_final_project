@@ -11,7 +11,9 @@ from config import Config
 print("=== 🚀 Flask 애플리케이션 시작 ===")
 
 app = Flask(__name__)
+app.config.from_object(Config)
 print("✅ Flask 앱 생성 완료")
+db = SQLAlchemy(app)
 
 try:
     app.config.from_object(Config)
@@ -490,7 +492,15 @@ def api_status():
         print(f"❌ 오류 응답: {error_response}")
         
         return jsonify(error_response), 500
-
+    
+@app.route('/api/db/status')
+def db_status():
+    try:
+        db.session.execute('SELECT 1')  # 실제 DB 연결 확인
+        return jsonify({'status': 'ok'}), 200
+    except Exception as e:
+        return jsonify({'status': 'fail', 'error': str(e)}), 500
+    
 # 로그인 API (프론트엔드용)
 @app.route('/api/auth/login', methods=['POST'])
 def auth_login():
@@ -1519,30 +1529,62 @@ def create_initial_data():
             db.session.add(admin_user)
             db.session.commit()
             print("✅ admin001 사용자 생성 완료")
-        
-        print("🎉 초기 데이터 확인/생성 완료!")
+
+        def create_initial_data():    
+            print("🎉 초기 데이터 확인/생성 완료!")
         
     except Exception as e:
         print(f"❌ 초기 데이터 생성 오류: {e}")
         db.session.rollback()
 
-# app.py의 메인 실행 부분에 추가 (if __name__ == '__main__': 부분)
+ # ✅ /health 라우트는 최상단 레벨에!
+@app.route('/health')
+def health_check():
+    return "OK", 200
+
+# ✅ 초기 데이터 생성 함수는 독립적으로 정의
+def create_initial_data():
+    print("🎯 초기 샘플 데이터 확인 중...")
+    try:
+        # ✅ admin001 사용자 생성
+        admin_user = User.query.filter_by(user_id='admin001').first()
+        if not admin_user:
+            print("📝 admin001 사용자 생성 중...")
+            admin_user = User(
+                user_id='admin001',
+                name='관리자',
+                email='admin@example.com',
+                user_type='admin',
+                phone='010-1234-5678',
+                profile='시스템 관리자'
+            )
+            admin_user.set_password('admin123')
+            db.session.add(admin_user)
+            db.session.commit()
+            print("✅ admin001 사용자 생성 완료")
+
+        print("🎉 초기 데이터 확인/생성 완료!")
+
+    except Exception as e:
+        print(f"❌ 초기 데이터 생성 오류: {e}")
+        db.session.rollback()
+
+
+# ✅ 메인 실행
 if __name__ == '__main__':
     print("\n=== 🏁 메인 실행 시작 ===")
     try:
         with app.app_context():
             print("1️⃣ 앱 컨텍스트 생성")
             print("2️⃣ 기존 데이터베이스 사용 (테이블 생성 생략)")
-            
-            # 🎯 초기 샘플 데이터 생성 추가
             create_initial_data()
-            
     except Exception as e:
         print(f"❌ 초기화 중 오류: {e}")
         print(f"❌ 오류 상세: {repr(e)}")
-    
+
     print("3️⃣ 서버 시작...")
     print("🌐 JSON 데이터: http://localhost:5000/json-data")
     print("📊 요약 데이터: http://localhost:5000/json-summary")
     print("🔍 API 상태: http://localhost:5000/api/db/status")
     app.run(debug=True, host='0.0.0.0', port=5000)
+ 

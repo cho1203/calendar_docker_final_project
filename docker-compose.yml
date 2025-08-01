@@ -1,0 +1,73 @@
+version: '3.8'
+
+services:
+  # MySQL 데이터베이스 서비스
+  mysql:
+    image: mysql:8.0
+    container_name: calendar_mysql
+    restart: unless-stopped
+    environment:
+      MYSQL_ROOT_PASSWORD: rootpassword123
+      MYSQL_DATABASE: calendar_db
+      MYSQL_USER: calendar_user
+      MYSQL_PASSWORD: calendar_pass
+      MYSQL_ROOT_HOST: '%'
+    ports:
+      - "3306:3306"
+    volumes:
+      - mysql_data:/var/lib/mysql
+      - ./database_setup.sql:/docker-entrypoint-initdb.d/database_setup.sql:ro
+    networks:
+      - calendar_network
+    healthcheck:
+      test: ["CMD", "mysqladmin", "ping", "-h", "localhost", "-u", "root", "-p$$MYSQL_ROOT_PASSWORD"]
+      timeout: 10s
+      retries: 5
+      interval: 5s
+
+  # Flask 웹 애플리케이션 서비스
+  web:
+    build: .
+    container_name: calendar_flask
+    restart: unless-stopped
+    ports:
+      - "5000:5000"
+    env_file:
+      - .env
+    volumes:
+      - .:/app
+      - /app/__pycache__
+    depends_on:
+      mysql:
+        condition: service_healthy
+    networks:
+      - calendar_network
+
+  # phpMyAdmin (선택사항 - 데이터베이스 관리용)
+  phpmyadmin:
+    image: phpmyadmin/phpmyadmin:latest
+    container_name: calendar_phpmyadmin
+    restart: unless-stopped
+    environment:
+      PMA_HOST: mysql
+      PMA_PORT: 3306
+      PMA_USER: root
+      PMA_PASSWORD: rootpassword123
+      MYSQL_ROOT_PASSWORD: rootpassword123
+    ports:
+      - "8080:80"
+    depends_on:
+      mysql:
+        condition: service_healthy
+    networks:
+      - calendar_network
+
+# 볼륨 정의
+volumes:
+  mysql_data:
+    driver: local
+
+# 네트워크 정의
+networks:
+  calendar_network:
+    driver: bridge
